@@ -424,9 +424,13 @@ def remove_path(path: Path) -> None:
 
 
 def tree_entries(ref: str, pathspec: str) -> list[tuple[str, str, str]]:
-  """Return (mode, object id, path) entries for one literal pathspec."""
+  """Return the (mode, object id, path) of every non-tree entry at or under one literal pathspec.
+
+  A changed path may be a file on one side and a directory on the other (a symlink replaced by a
+  directory), so list recursively instead of returning the tree itself.
+  """
   raw = run(
-    "git", "--literal-pathspecs", "ls-tree", "-z", ref, "--", pathspec
+    "git", "--literal-pathspecs", "ls-tree", "-r", "-z", ref, "--", pathspec
   )
   entries = []
   for entry in raw.split("\0"):
