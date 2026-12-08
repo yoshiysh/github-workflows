@@ -88,6 +88,36 @@ class PrepareMainTests(GitRepoCase):
           any(path == line or (line.endswith("/") and path.startswith(line)) for line in listed)
         )
 
+  def test_control_symlink_replaced_by_a_directory_is_snapshotted(self) -> None:
+    self.commit(*self.write({".agents/skills/s/SKILL.md": "skill\n"}))
+    Path(".claude").mkdir()
+    Path(".claude/skills").symlink_to("../.agents/skills")
+    self.commit(".claude/skills")
+    git("checkout", "--quiet", "-b", "feature")
+    git("rm", "--quiet", ".claude/skills")
+    Path(".claude/skills").mkdir(parents=True)
+    Path(".claude/skills/s").symlink_to("../../.agents/skills/s")
+    head = self.commit(".claude/skills/s")
+
+    self.run_main(head)
+
+    self.assertEqual((self.root / ".claude-pr/.claude/skills/s").read_text(), "../../.agents/skills/s")
+    self.assertTrue((self.root / ".claude/skills").is_symlink())
+    self.assertEqual(os.readlink(self.root / ".claude/skills"), "../.agents/skills")
+
+  def test_control_directory_replaced_by_a_symlink_is_snapshotted(self) -> None:
+    self.commit(*self.write({".agents/skills/s/SKILL.md": "skill\n", ".claude/skills/s/x": "rule\n"}))
+    git("checkout", "--quiet", "-b", "feature")
+    git("rm", "--quiet", "-r", ".claude/skills")
+    Path(".claude").mkdir(exist_ok=True)
+    Path(".claude/skills").symlink_to("../.agents/skills")
+    head = self.commit(".claude/skills")
+
+    self.run_main(head)
+
+    self.assertEqual((self.root / ".claude-pr/.claude/skills").read_text(), "../.agents/skills")
+    self.assertEqual((self.root / ".claude/skills/s/x").read_text(), "rule\n")
+
 
 class PrDescriptionTests(unittest.TestCase):
   def describe(self, pull: dict) -> tuple[str, tuple[str, ...]]:
