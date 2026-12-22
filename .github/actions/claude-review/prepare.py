@@ -31,8 +31,19 @@ HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)")
 FAILURE_MARK = "**レビューの失敗**"
 PR_SNAPSHOT = ".claude-pr"
 REVIEW_OUTPUT = ".claude-review"
-CONTROL_DIR = ".claude"
-CONTROL_FILES = ("CLAUDE.md", ".mcp.json", ".gitmodules")
+# claude-code-action がレビューの前に PR 版を .claude-pr/ へ写し、base の版に戻す path。同 action の
+# restore-config.ts の SENSITIVE_PATHS に合わせる。ここで先に戻すと、写しが base の版になる。
+CONTROL_PATHS = (
+  ".claude/",
+  ".mcp.json",
+  ".claude.json",
+  ".gitmodules",
+  ".ripgreprc",
+  "CLAUDE.md",
+  "CLAUDE.local.md",
+  "AGENTS.md",
+  ".husky/",
+)
 THREADS_QUERY = """
 query($owner: String!, $name: String!, $n: Int!, $endCursor: String) {
   repository(owner: $owner, name: $name) {
@@ -423,93 +434,6 @@ def remove_path(path: Path) -> None:
     shutil.rmtree(path)
 
 
-def tree_entries(ref: str, pathspec: str) -> list[tuple[str, str, str]]:
-  """Return the (mode, object id, path) of every non-tree entry at or under one literal pathspec.
-
-  A changed path may be a file on one side and a directory on the other (a symlink replaced by a
-  directory), so list recursively instead of returning the tree itself.
-  """
-  raw = run(
-    "git", "--literal-pathspecs", "ls-tree", "-r", "-z", ref, "--", pathspec
-  )
-  entries = []
-  for entry in raw.split("\0"):
-    if not entry:
-      continue
-    metadata, path = entry.split("\t", 1)
-    mode, _kind, object_id = metadata.split()
-    entries.append((mode, object_id, path))
-  return entries
-
-
-def write_tree_entry(
-  root: Path, mode: str, object_id: str, path: str, *, preserve_symlink: bool
-) -> None:
-  """Write a Git tree entry under root after validating its repository-relative path."""
-  relative = Path(path)
-  if relative.is_absolute() or ".." in relative.parts:
-    sys.exit(f"Refusing to write an unsafe repository path: {path!r}")
-  target = root / relative
-  if not target.parent.resolve().is_relative_to(root.resolve()):
-    sys.exit(f"Refusing to write through a symlinked parent: {path!r}")
-  remove_path(target)
-  if mode == SUBMODULE_MODE:
-    return
-  target.parent.mkdir(parents=True, exist_ok=True)
-  content = run("git", "cat-file", "blob", object_id)
-  if mode == SYMLINK_MODE and preserve_symlink:
-    target.symlink_to(content)
-  else:
-    target.write_text(content, encoding="utf-8")
-    if mode == "100755":
-      target.chmod(0o755)
-
-
-def snapshot_and_restore_control_files(
-  diff_range: str, head: str, base: str, root: Path, attributes: Path
-) -> None:
-  """Keep PR-edited Claude configuration as review data and restore trusted base copies."""
-  control_paths = set()
-  for _path, _status, paths, _modes, _blobs in changed_files(diff_range, attributes):
-    control_paths.update(
-      path
-      for path in paths
-      if path == CONTROL_DIR or path.startswith(f"{CONTROL_DIR}/") or path in CONTROL_FILES
-    )
-
-  snapshot_root = root / PR_SNAPSHOT
-  remove_path(snapshot_root)
-  if not control_paths:
-    return
-  for path in sorted(control_paths):
-    for mode, object_id, entry_path in tree_entries(head, path):
-      write_tree_entry(
-        snapshot_root,
-        mode,
-        object_id,
-        entry_path,
-        preserve_symlink=False,
-      )
-
-  for path in (CONTROL_DIR, *CONTROL_FILES):
-    remove_path(root / path)
-
-  # Restore the entire base rules tree so added PR rules cannot become active config.
-  base_entries = run("git", "ls-tree", "-r", "-z", base).split("\0")
-  for entry in base_entries:
-    if not entry:
-      continue
-    metadata, path = entry.split("\t", 1)
-    if path != CONTROL_DIR and not path.startswith(f"{CONTROL_DIR}/"):
-      continue
-    mode, _kind, object_id = metadata.split()
-    write_tree_entry(root, mode, object_id, path, preserve_symlink=True)
-
-  for path in CONTROL_FILES:
-    for mode, object_id, entry_path in tree_entries(base, path):
-      write_tree_entry(root, mode, object_id, entry_path, preserve_symlink=True)
-
-
 def fail(message: str) -> None:
   """GitHub Actions のエラー注記を出して止まる。"""
   print(f"::error::{message}")
@@ -570,7 +494,7 @@ def main() -> None:
   if not profile_path.is_file():
     sys.exit(f"No shared review profile is defined for kind {kind!r}.")
   (out / "control-files.txt").write_text(
-    "".join(f"{path}\n" for path in (f"{CONTROL_DIR}/", *CONTROL_FILES))
+    "".join(f"{path}\n" for path in CONTROL_PATHS)
   )
   (out / "review-profile.md").write_text(
     profile_path.read_text(encoding="utf-8"), encoding="utf-8"
@@ -590,13 +514,6 @@ def main() -> None:
     copies(added, tracked_sources(env["HEAD_SHA"], added, source_suffixes), prefixes)
     if added
     else []
-  )
-  snapshot_and_restore_control_files(
-    f"origin/pr-base...{env['HEAD_SHA']}",
-    env["HEAD_SHA"],
-    "origin/pr-base",
-    workspace,
-    attributes,
   )
   (out / "copies.tsv").write_text("".join(f"{r}\n" for r in repeated))
   (out / "files.tsv").write_text("".join(f"{r}\n" for r in rows))
