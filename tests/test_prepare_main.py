@@ -67,56 +67,23 @@ class PrepareMainTests(GitRepoCase):
     self.description.assert_called_once_with("owner/repo", "1")
     self.assertEqual((out / "pr.md").read_text(), "description\n")
 
-  def test_changed_control_files_are_snapshotted_and_listed(self) -> None:
-    self.commit(*self.write({".claude/x": "base rule\n", "CLAUDE.md": "base memory\n"}))
+  def test_control_files_are_listed_and_left_for_claude_code_action(self) -> None:
+    paths = (".claude/x", ".mcp.json", "CLAUDE.md", "AGENTS.md")
+    self.commit(*self.write({path: "base\n" for path in paths}))
     git("checkout", "--quiet", "-b", "feature")
-    head = self.commit(
-      *self.write({".claude/x": "pull request rule\n", "CLAUDE.md": "pull request memory\n"})
-    )
+    head = self.commit(*self.write({path: "pull request\n" for path in paths}))
 
     out = self.run_main(head)
 
     listed = (out / "control-files.txt").read_text().splitlines()
-    for path, pull_request, base in (
-      (".claude/x", "pull request rule\n", "base rule\n"),
-      ("CLAUDE.md", "pull request memory\n", "base memory\n"),
-    ):
+    for path in paths:
       with self.subTest(path=path):
-        self.assertEqual((self.root / ".claude-pr" / path).read_text(), pull_request)
-        self.assertEqual((self.root / path).read_text(), base)
+        # claude-code-action copies the PR version from here, so it must still be the PR's.
+        self.assertEqual((self.root / path).read_text(), "pull request\n")
         self.assertTrue(
           any(path == line or (line.endswith("/") and path.startswith(line)) for line in listed)
         )
-
-  def test_control_symlink_replaced_by_a_directory_is_snapshotted(self) -> None:
-    self.commit(*self.write({".agents/skills/s/SKILL.md": "skill\n"}))
-    Path(".claude").mkdir()
-    Path(".claude/skills").symlink_to("../.agents/skills")
-    self.commit(".claude/skills")
-    git("checkout", "--quiet", "-b", "feature")
-    git("rm", "--quiet", ".claude/skills")
-    Path(".claude/skills").mkdir(parents=True)
-    Path(".claude/skills/s").symlink_to("../../.agents/skills/s")
-    head = self.commit(".claude/skills/s")
-
-    self.run_main(head)
-
-    self.assertEqual((self.root / ".claude-pr/.claude/skills/s").read_text(), "../../.agents/skills/s")
-    self.assertTrue((self.root / ".claude/skills").is_symlink())
-    self.assertEqual(os.readlink(self.root / ".claude/skills"), "../.agents/skills")
-
-  def test_control_directory_replaced_by_a_symlink_is_snapshotted(self) -> None:
-    self.commit(*self.write({".agents/skills/s/SKILL.md": "skill\n", ".claude/skills/s/x": "rule\n"}))
-    git("checkout", "--quiet", "-b", "feature")
-    git("rm", "--quiet", "-r", ".claude/skills")
-    Path(".claude").mkdir(exist_ok=True)
-    Path(".claude/skills").symlink_to("../.agents/skills")
-    head = self.commit(".claude/skills")
-
-    self.run_main(head)
-
-    self.assertEqual((self.root / ".claude-pr/.claude/skills").read_text(), "../.agents/skills")
-    self.assertEqual((self.root / ".claude/skills/s/x").read_text(), "rule\n")
+    self.assertFalse((self.root / ".claude-pr").exists())
 
 
 class PrDescriptionTests(unittest.TestCase):
