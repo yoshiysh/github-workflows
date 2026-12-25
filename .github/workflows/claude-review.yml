@@ -12,11 +12,11 @@ on:
       code-model:
         description: Claude model for the code review.
         type: string
-        default: claude-opus-5-5
+        default: claude-opus-5-6
       docs-model:
         description: Claude model for the documentation review.
         type: string
-        default: claude-sonnet-5-5
+        default: claude-sonnet-5-6
       code-effort:
         description: Claude Code effort level for the code review.
         type: string
@@ -28,7 +28,7 @@ on:
       subagent-model:
         description: Claude model for the confirming agents in both reviews.
         type: string
-        default: claude-sonnet-5-5
+        default: claude-sonnet-5-6
       doc-domains:
         description: >-
           Required JSON array of documentation hostnames added to the shared WebFetch allowlist,
