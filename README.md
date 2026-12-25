@@ -205,5 +205,6 @@ Renovate reads the preset from this repository's default branch, so a merged cha
 
 - `.github/workflows/claude-review.yml` — reusable workflow with the internal `code` / `docs` matrix. It runs on the runner selected by the `runs-on` input and checks out the caller's repository.
 - `.github/actions/claude-review/` — shared action and helper scripts for collecting diffs, prior review context, source-line copies, protected configuration snapshots, and read-coverage reports.
+- `renovate-preset.json` — shared Renovate configuration (see [Renovate preset](#renovate-preset)).
 
 The reusable workflow does not define `pull_request` path filters. Callers own their event triggers and decide which pull requests start the matrix.
