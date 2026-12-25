@@ -188,6 +188,19 @@ Git has a built-in `markdown` driver, so Markdown diffs include whole sections. 
 
 The shared workflow resolves `.github/actions/claude-review` from its own running commit, so pinning the caller's workflow to a full SHA also pins the composite action and its helper scripts to that same revision.
 
+## Renovate preset
+
+`renovate-preset.json` is a shared [Renovate preset](https://docs.renovatebot.com/config-presets/) that covers every dependency type Renovate detects by default, pins GitHub Actions to commit SHAs, and waits until a release is 7 days old before opening an update pull request. Security updates and `yoshiysh/github-workflows` itself do not wait. Updates whose release date Renovate cannot read, such as images on `ghcr.io`, stay pending on the Dependency Dashboard until they are approved there.
+
+```json
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["github>yoshiysh/github-workflows:renovate-preset"]
+}
+```
+
+Renovate reads the preset from this repository's default branch, so a merged change applies to every repository that extends it without a pull request there.
+
 ## Shared components
 
 - `.github/workflows/claude-review.yml` — reusable workflow with the internal `code` / `docs` matrix. It runs on the runner selected by the `runs-on` input and checks out the caller's repository.

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Shared Renovate configuration for yoshiysh repositories.",
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "semanticCommits": "enabled",
+  "minimumReleaseAge": "7 days",
+  "packageRules": [
+    {
+      "description": "The shared workflows are maintained by the same owner, so callers do not wait for them to age.",
+      "matchPackageNames": ["yoshiysh/github-workflows"],
+      "minimumReleaseAge": null
+    }
+  ]
+}
