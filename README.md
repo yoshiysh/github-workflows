@@ -190,7 +190,7 @@ The shared workflow resolves `.github/actions/claude-review` from its own runnin
 
 ## Renovate preset
 
-`renovate-preset.json` is a shared [Renovate preset](https://docs.renovatebot.com/config-presets/) that covers every dependency type Renovate detects by default, pins GitHub Actions to commit SHAs, and waits until a release is 7 days old before opening an update pull request. Security updates and `yoshiysh/github-workflows` itself do not wait. Updates whose release date Renovate cannot read, such as images on `ghcr.io`, stay pending on the Dependency Dashboard until they are approved there.
+`renovate-preset.json` is a shared [Renovate preset](https://docs.renovatebot.com/config-presets/) that covers every dependency type Renovate detects by default, pins GitHub Actions to commit SHAs, and waits until a release is 7 days old before opening an update pull request. `yoshiysh/github-workflows` itself does not wait. Security updates do not wait either when they come from a [Dependabot alert](https://docs.renovatebot.com/configuration-options/#vulnerabilityalerts), which must be enabled in the calling repository; GitHub [creates no alerts for actions pinned to a SHA](https://docs.github.com/en/actions/reference/security/secure-use), so a security fix to an action waits like any other release. Commit messages and pull request titles use the Conventional Commits format. Updates whose release date Renovate cannot read, such as images on `ghcr.io`, stay pending on the Dependency Dashboard until they are approved there.
 
 ```json
 {
