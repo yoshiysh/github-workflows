@@ -31,7 +31,7 @@ permissions:
 jobs:
   review:
     # Replace this example hash with the reviewed full commit SHA from github-workflows.
-    uses: yoshiysh/github-workflows/.github/workflows/claude-review.yml@0123456789abcdef0123456789abcdef01234567
+    uses: yoshiysh/github-workflows/.github/workflows/claude-review.yml@0123456789abcdef0123456789abcdef01234567 # main
     with:
       runs-on: '"ubuntu-latest"'
       doc-domains: '["docs.python.org"]'
@@ -67,7 +67,7 @@ The caller example above uses `'"ubuntu-latest"'`; `'["ubuntu-latest"]'` is equi
 ```yaml
 jobs:
   review:
-    uses: yoshiysh/github-workflows/.github/workflows/claude-review.yml@0123456789abcdef0123456789abcdef01234567
+    uses: yoshiysh/github-workflows/.github/workflows/claude-review.yml@0123456789abcdef0123456789abcdef01234567 # main
     with:
       runs-on: '["self-hosted","linux"]'
       doc-domains: '[]'
@@ -198,6 +198,8 @@ The shared workflow resolves `.github/actions/claude-review` from its own runnin
   "extends": ["github>yoshiysh/github-workflows:renovate-preset"]
 }
 ```
+
+Keep the `# main` comment after a pinned `claude-review.yml` SHA. Renovate follows the branch named there and [skips a SHA that has no such comment](https://docs.renovatebot.com/modules/manager/github-actions/#digest-pinning-and-updating).
 
 Renovate reads the preset from this repository's default branch, so a merged change applies to every repository that extends it without a pull request there.
 
